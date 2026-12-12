@@ -118,9 +118,9 @@ export function drawRoadStrip(ctx, run, ui, x0, y) {
         ctx.strokeStyle = COLOR.gold;
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        drawGlyph(ctx, glyph, x, y, 17, color);
+        drawGlyph(ctx, glyph, x, y, 19, color);
       } else {
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.7;
         drawGlyph(ctx, glyph, x, y, 15, color);
         ctx.globalAlpha = 1;
       }
@@ -130,7 +130,7 @@ export function drawRoadStrip(ctx, run, ui, x0, y) {
       options.forEach((o, i) => {
         const oy = y + (i - (n - 1) / 2) * 15;
         const [glyph, color] = ROOM_GLYPH[o.type];
-        drawGlyph(ctx, glyph, x, oy, 13, color);
+        drawGlyph(ctx, glyph, x, oy, 14, color);
       });
       if (ui.region({ x: x - 14, y: y - 22, w: 28, h: 44 })) ui.tip(`Floor ${row + 1}: next`, options.map((o) => ROOM_TYPES[o.type].name));
     } else {

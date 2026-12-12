@@ -2,10 +2,10 @@
 // loop (update, draw, tooltip) and moves between screens: title, map, combat, reward, rooms, end, deck overlay.
 // ?seed=N fixes the run; ?shot=combat|map|reward|end stages that screen for a screenshot (see shots.js).
 
+import { createRun } from './rules/run.js';
 import { VIEW } from './core/config.js';
 import { createInput } from './core/input.js';
 import { createAudio } from './core/audio.js';
-import { createRun } from './rules/run.js';
 import { createFx } from './view/fx.js';
 import { createUi } from './view/ui.js';
 import { fitCanvas } from './view/canvas.js';

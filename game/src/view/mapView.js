@@ -48,7 +48,7 @@ export function drawMap(ctx, run, opts = {}) {
         ctx.setLineDash([8 * s, 6 * s]);
         ctx.lineDashOffset = -t * 20;
       } else {
-        ctx.strokeStyle = n.row < run.row ? 'rgba(120,100,130,0.18)' : 'rgba(170,150,180,0.32)';
+        ctx.strokeStyle = n.row < run.row ? 'rgba(120,100,130,0.18)' : 'rgba(190,170,200,0.5)';
         ctx.lineWidth = 2 * s;
         ctx.setLineDash([5 * s, 7 * s]);
       }
@@ -65,22 +65,29 @@ export function drawMap(ctx, run, opts = {}) {
   for (const n of [...map.nodes, map.boss]) {
     const { x, y } = P(n);
     const isBoss = n.type === 'boss';
-    const r = (isBoss ? 38 : 17) * s;
+    const r = (isBoss ? 38 : 20) * s;
     const [glyph, color] = ROOM_GLYPH[n.type];
     const reachable = options.has(n);
     const visited = pathSet.has(n);
     const isHere = here === n;
     const hovered = opts.hover === n;
+    const dim = !visited && !reachable && !isBoss && n.row <= run.row;
     if (reachable) glow(ctx, x, y, r * 3, `rgba(255,210,140,${0.35 + Math.sin(t * 4) * 0.15})`);
     if (isBoss) glow(ctx, x, y, r * 2.4, 'rgba(255,60,80,0.35)');
+    // Each room is a disc tinted by its type, so the road ahead reads by colour even when small.
     ctx.beginPath();
     ctx.arc(x, y, r * (hovered ? 1.25 : 1), 0, Math.PI * 2);
     ctx.fillStyle = visited ? '#3a2c20' : isBoss ? '#2a0e14' : '#1a1420';
     ctx.fill();
-    ctx.lineWidth = (isHere || reachable ? 3 : 1.5) * s;
-    ctx.strokeStyle = isHere ? COLOR.gold : reachable ? '#ffe2a8' : visited ? 'rgba(245,193,92,0.6)' : n.row < run.row ? 'rgba(120,100,130,0.3)' : 'rgba(200,180,210,0.45)';
+    if (!dim && !visited) {
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.lineWidth = (isHere || reachable ? 3 : 2) * s;
+    ctx.strokeStyle = isHere ? COLOR.gold : reachable ? '#ffe2a8' : visited ? 'rgba(245,193,92,0.6)' : dim ? 'rgba(120,100,130,0.3)' : color;
     ctx.stroke();
-    const dim = !visited && !reachable && !isBoss && n.row <= run.row;
     ctx.globalAlpha = dim ? 0.3 : 1;
     drawGlyph(ctx, glyph, x, y, r * (isBoss ? 1.2 : 1.15) * (hovered ? 1.2 : 1), color);
     ctx.globalAlpha = 1;

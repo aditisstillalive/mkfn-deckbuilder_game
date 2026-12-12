@@ -63,10 +63,12 @@ export function createEndScene(game, params) {
     panel(ctx, 430, 456, 820, 254, { fill: 'rgba(16,12,22,0.88)', stroke: 'rgba(201,162,90,0.45)' });
     label(ctx, `FINAL DECK · ${run.deck.length} CARDS`, 840, 476, { size: 12, align: 'center', color: COLOR.gold, outline: false });
     const deck = run.deck.slice().sort((a, b) => CARDS[b.id].rarity.localeCompare(CARDS[a.id].rarity) || CARDS[a.id].name.localeCompare(CARDS[b.id].name));
-    const n = deck.length;
-    const step = Math.min(56, 770 / Math.max(1, n - 1));
+    const perRow = Math.ceil(deck.length / 2);
+    const step = Math.min(82, 740 / Math.max(1, perRow - 1));
     deck.forEach((card, i) => {
-      drawCard(ctx, card, 470 + i * step, 596, { scale: 0.52 });
+      const row = i < perRow ? 0 : 1;
+      const col = row ? i - perRow : i;
+      drawCard(ctx, card, 478 + col * step, 545 + row * 112, { scale: 0.48 });
     });
 
     ui.button(ctx, { x: 740, y: 724, w: 200, h: 54 }, 'New Run', () => game.newRun(), { primary: true, hot: true, sub: 'Enter', size: 21 });
