@@ -18,7 +18,10 @@ function cardBadge(card, preview) {
     const hits = card.id === 'twin_wicks' ? 2 : card.id === 'flicker_volley' ? 3 : 1;
     const n = preview ?? (v.dmg ?? 0);
     if (card.id === 'ash_ram' && preview === undefined) return { glyph: 'shield', color: '#9fd8ff', text: '=W' };
-    return { glyph: 'sword', color: '#ff6a55', text: hits > 1 ? `${n}x${hits}` : `${n}` };
+    // A live preview is green when Kindle, Fervor or Brittle lift it, red when Dim cuts it.
+    const base = v.dmg ?? 0;
+    const textColor = preview === undefined || preview === base ? '#ffffff' : preview > base ? '#9dff8a' : '#ff9a8a';
+    return { glyph: 'sword', color: '#ff6a55', text: hits > 1 ? `${n}x${hits}` : `${n}`, textColor };
   }
   if (v.ward) return { glyph: 'shield', color: '#7fd0ff', text: `${v.ward}` };
   if (v.kindle) return { glyph: 'flame', color: '#ffb347', text: `+${v.kindle}` };
@@ -98,7 +101,7 @@ export function drawCard(ctx, card, x, y, opts = {}) {
     ctx.lineWidth = 2;
     ctx.stroke();
     drawGlyph(ctx, badge.glyph, W - 12 - bw + 15, 103, 18, badge.color);
-    label(ctx, badge.text, W - 16 - tw / 2 - 2, 104, { size: 22, weight: '900', align: 'center', color: '#ffffff', outlineWidth: 3 });
+    label(ctx, badge.text, W - 16 - tw / 2 - 2, 104, { size: 22, weight: '900', align: 'center', color: badge.textColor ?? '#ffffff', outlineWidth: 3 });
     ctx.restore();
   }
 

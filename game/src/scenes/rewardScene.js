@@ -1,5 +1,5 @@
 // After a won fight: the spoils. Gold (and a charm from an Elite) are collected with a click; then pick one of
-// three cards for the deck, each tagged with how it fits what you already carry, or skip. Keys 1-3, S, Enter.
+// three cards for the deck, each tagged with how it fits what you already carry, or skip. Keys 1-3, X, Enter.
 
 import { COLOR, FONT } from '../core/config.js';
 import { CARDS } from '../data/cards.js';
@@ -68,6 +68,28 @@ export function createRewardScene(game, params) {
     return fits.length ? `Fits your ${fits.join(', ')}` : tags.length ? `Starts a ${TAG_NAMES[tags[0]]} plan` : 'A solid basic';
   }
 
+  /** The deck's plans: how many cards feed each combo, and which reward would add to it. */
+  function drawPlans(ctx, x, y) {
+    const counts = { kindle: 0, flare: 0, scorch: 0, ward: 0 };
+    for (const card of run.deck) for (const tg of CARDS[card.id].tags || []) counts[tg] += 1;
+    const colors = { kindle: '#ffb347', flare: '#ffd36b', scorch: '#ff7a3d', ward: '#7fd0ff' };
+    const lines = { kindle: 'build stacks', flare: 'spend them', scorch: 'burn over time', ward: 'block, then ram' };
+    panel(ctx, x, y, 260, 214, { fill: 'rgba(16,12,22,0.9)', stroke: 'rgba(201,162,90,0.5)' });
+    label(ctx, 'YOUR PLANS', x + 130, y + 22, { size: 13, align: 'center', color: COLOR.gold, outline: false });
+    Object.keys(counts).forEach((tg, i) => {
+      const cy = y + 54 + i * 40;
+      const offered = choices.some((id) => (CARDS[id].tags || []).includes(tg));
+      label(ctx, TAG_NAMES[tg], x + 16, cy - 7, { size: 15, color: colors[tg], outline: false });
+      label(ctx, lines[tg], x + 16, cy + 10, { size: 11, color: COLOR.dim, outline: false, weight: 'normal' });
+      for (let k = 0; k < 8; k += 1) {
+        roundRect(ctx, x + 118 + k * 15, cy - 8, 12, 16, 3);
+        ctx.fillStyle = k < counts[tg] ? colors[tg] : 'rgba(255,255,255,0.08)';
+        ctx.fill();
+      }
+      if (offered && !cardDone) label(ctx, '+', x + 118 + Math.min(8, counts[tg]) * 15 + 4, cy, { size: 18, color: '#9dff8a' });
+    });
+  }
+
   scene.enter = () => game.announce('Victory. Choose a card reward.');
   scene.update = (dt) => {
     t += dt;
@@ -118,6 +140,7 @@ export function createRewardScene(game, params) {
     }
     const sum = deckSummary(run.deck);
     label(ctx, `Deck ${sum.total}: ${sum.attack} attacks · ${sum.skill} skills · ${sum.power} powers`, 190, 410, { size: 12, align: 'center', color: COLOR.dim, outline: false });
+    drawPlans(ctx, 60, 448);
 
     // Card choices.
     label(ctx, cardDone ? 'Card taken' : 'Choose a card for your deck', 760, 214, { size: 22, family: FONT.title, align: 'center', color: '#f3e9d8' });
@@ -137,7 +160,7 @@ export function createRewardScene(game, params) {
       label(ctx, `${CARDS[id].rarity}`, cardX(i), CARD_Y + 192, { size: 12, align: 'center', color: COLOR.dim, outline: false });
     });
 
-    if (!cardDone) ui.button(ctx, { x: 640, y: 714, w: 170, h: 48 }, 'Skip card', () => { cardDone = true; }, { sub: 'S', size: 17 });
+    if (!cardDone) ui.button(ctx, { x: 640, y: 714, w: 170, h: 48 }, 'Skip card', () => { cardDone = true; }, { sub: 'X', size: 17 });
     ui.button(ctx, { x: 830, y: 714, w: 220, h: 48 }, 'Continue', finish, { primary: true, hot: cardDone, sub: 'Enter', size: 19 });
     fx.draw(ctx);
   };
@@ -145,7 +168,7 @@ export function createRewardScene(game, params) {
   scene.onDown = (x, y) => { ui.click(x, y); };
   scene.onKey = (key) => {
     if (/^[1-3]$/.test(key)) takeCard(Number(key) - 1);
-    else if (key === 's' || key === 'S') cardDone = true;
+    else if (key === 'x' || key === 'X') cardDone = true;
     else if (key === 'g' || key === 'G') takeGold();
     else if (key === 'Enter') finish();
     else if (key === 'd' || key === 'D') game.openDeck(run.deck, 'Your deck');

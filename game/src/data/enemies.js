@@ -4,7 +4,7 @@
 
 export const ENEMIES = {
   wax_moth: {
-    name: 'Wax Moth', hp: [12, 15], art: 'moth', size: 0.8,
+    name: 'Wax Moth', hp: [12, 15], art: 'moth', size: 0.95,
     moves: {
       flutter: { name: 'Flutter', dmg: 5 },
       dust: { name: 'Pale Dust', dmg: 2, foe: { dim: 1 } },
@@ -12,7 +12,7 @@ export const ENEMIES = {
     pattern: (e, turn, rng) => (e.last === 'dust' || rng.chance(0.6) ? 'flutter' : 'dust'),
   },
   soot_hound: {
-    name: 'Soot Hound', hp: [20, 24], art: 'hound', size: 1,
+    name: 'Soot Hound', hp: [20, 24], art: 'hound', size: 1.25,
     moves: {
       bite: { name: 'Bite', dmg: 7 },
       worry: { name: 'Worry', dmg: 3, hits: 2 },
@@ -21,7 +21,7 @@ export const ENEMIES = {
     pattern: (e, turn) => ['bite', 'worry', 'howl'][turn % 3],
   },
   cinder_imp: {
-    name: 'Cinder Imp', hp: [15, 18], art: 'imp', size: 0.85,
+    name: 'Cinder Imp', hp: [15, 18], art: 'imp', size: 1.05,
     moves: {
       spit: { name: 'Cinder Spit', dmg: 3, foe: { scorch: 2 } },
       cackle: { name: 'Cackle', self: { fervor: 2 }, block: 4 },
@@ -30,7 +30,7 @@ export const ENEMIES = {
     pattern: (e, turn, rng) => (turn === 0 ? 'spit' : e.last === 'cackle' ? 'jab' : rng.pick(['spit', 'cackle', 'jab'])),
   },
   tallow_golem: {
-    name: 'Tallow Golem', hp: [36, 40], art: 'golem', size: 1.25,
+    name: 'Tallow Golem', hp: [36, 40], art: 'golem', size: 1.3,
     moves: {
       harden: { name: 'Harden', block: 10 },
       slam: { name: 'Slam', dmg: 13 },
@@ -87,7 +87,7 @@ export const ENEMIES = {
 export const ENCOUNTERS = {
   easy: [['wax_moth', 'wax_moth'], ['soot_hound'], ['cinder_imp', 'wax_moth'], ['drip_acolyte']],
   normal: [['tallow_golem'], ['soot_hound', 'cinder_imp'], ['drip_acolyte', 'soot_hound'], ['wax_moth', 'wax_moth', 'wax_moth'], ['cinder_imp', 'cinder_imp', 'wax_moth'], ['tallow_golem', 'wax_moth']],
-  elite: [['bellmaw'], ['ash_wraith'], ['ash_wraith', 'cinder_imp']],
+  elite: [['bellmaw'], ['ash_wraith'], ['ash_wraith', 'cinder_imp'], ['bellmaw', 'wax_moth', 'wax_moth']],
   boss: [['unlit_taper']],
 };
 

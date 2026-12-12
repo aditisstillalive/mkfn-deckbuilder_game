@@ -40,6 +40,7 @@ export function createCombatScene(game, params) {
   let kbTarget = 0;
   let keyboardAim = false;
   let endTimer = -1;
+  let armed = 0;
   let t = 0;
   let stackOffsets = new Map();
 
@@ -56,7 +57,7 @@ export function createCombatScene(game, params) {
     });
     return shown;
   }
-  const enemyScale = (e) => e.def.size * 0.82;
+  const enemyScale = (e) => e.def.size * 0.9;
   const enemyFeet = (e, i) => 478 + (i % 2) * 8;
   function enemyBox(e) {
     const v = ev.get(e);
@@ -125,8 +126,25 @@ export function createCombatScene(game, params) {
     return true;
   }
 
+  /**
+   * End Turn as the player means it: with a playable card and Energy left, the first press only arms the button
+   * ("End anyway?") for a moment and a second press ends; with nothing playable it ends at once.
+   */
+  function confirmEndTurn() {
+    if (c.phase !== 'player' || queue.length) return;
+    const playable = c.hand.some((card) => c.canPlay(card));
+    if (playable && armed <= 0) {
+      armed = 1.8;
+      sfx.hover();
+      fx.number(END_BTN.x + END_BTN.w / 2, END_BTN.y - 18, `${c.player.energy} Energy left`, COLOR.mana, { size: 18, vy: -50, vx: 0 });
+      return;
+    }
+    armed = 0;
+    endTurn();
+  }
+
   function endTurn() {
-    if (c.phase !== 'player' || queue.length || flights.length) return;
+    if (c.phase !== 'player' || queue.length) return;
     selected = -1;
     dragging = false;
     for (const card of c.hand) {
@@ -274,6 +292,7 @@ export function createCombatScene(game, params) {
 
   scene.update = (dt) => {
     t += dt;
+    if (armed > 0) armed -= dt;
     if (queue.length) {
       queueTimer += dt;
       while (queue.length && queueTimer >= queue[0].delay) {
@@ -510,9 +529,9 @@ export function createCombatScene(game, params) {
     const p = c.player;
     const playable = c.phase === 'player' && c.hand.some((card) => c.canPlay(card));
     const busy = c.phase !== 'player' || queue.length > 0;
-    const sub = busy ? 'Enemies acting...' : playable ? `${p.energy} Energy unspent  ·  E` : 'Press E';
-    ui.button(ctx, END_BTN, busy ? 'Enemy Turn' : 'End Turn', () => endTurn(), {
-      primary: true, disabled: busy, hot: !busy && !playable, sub, subColor: playable ? '#ffcf5a' : '#c9bfd2', size: 22,
+    const sub = busy ? 'Enemies acting...' : armed > 0 ? 'Press again to end' : playable ? `${p.energy} Energy unspent  ·  E` : 'Press E';
+    ui.button(ctx, END_BTN, busy ? 'Enemy Turn' : armed > 0 ? 'End anyway?' : 'End Turn', () => confirmEndTurn(), {
+      primary: true, disabled: busy, hot: !busy && (!playable || armed > 0), hotColor: armed > 0 ? '#ff5a4a' : undefined, sub, subColor: playable ? '#ffcf5a' : '#c9bfd2', size: 22,
     });
   }
 
@@ -649,7 +668,7 @@ export function createCombatScene(game, params) {
   };
 
   scene.onKey = (key) => {
-    if (key === 'e' || key === 'E') { endTurn(); return; }
+    if (key === 'e' || key === 'E') { confirmEndTurn(); return; }
     if (key === 'd' || key === 'D') { game.openDeck(run.deck, 'Your deck'); return; }
     if (c.phase !== 'player' || queue.length) return;
     if (/^[0-9]$/.test(key)) {
