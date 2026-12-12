@@ -1,79 +1,109 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// The screenshot scenes behind ?shot=combat|map|reward|end. Each plays a seeded run forward on the real rules
+// with the autopilot, stops at the moment the shot needs (an elite mid-turn, the map at floor 7, an elite's
+// spoils, a won run) and stages the pointer, so every frame is a moment of a run that really happened.
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
+import { createRun } from './rules/run.js';
+import { createCombat } from './rules/combat.js';
+import { autoAdvance, autoFight, playTurn, runEnemyTurn } from './rules/autopilot.js';
+import { CARDS } from './data/cards.js';
 
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
+const MAX_SEEDS = 80;
+
+/** The first run from `seed` on whose road `want(run, room)` comes true; returns {run, room}. */
+function findRoom(seed, want, accept = () => true) {
+  for (let s = seed; s < seed + MAX_SEEDS; s += 1) {
+    const run = createRun(s);
+    const r = autoAdvance(run, want);
+    if (r.next && accept(run, r.next)) return { run, room: r.next };
   }
-  return Infinity;
+  throw new Error('no seed reached the wanted room');
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
+function step(game, frames, dt = 1 / 60) {
+  for (let i = 0; i < frames; i += 1) {
+    game.scene.update(dt);
+    game.fx.update(dt);
   }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
 }
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+export function stageShot(name, game, seed) {
+  if (name === 'map') {
+    const { run } = findRoom(seed, (r, room) => room.row >= 6 && r.options().length >= 3, (r) => r.options().length >= 3);
+    game.run = run;
+    game.goto('map');
+    game.scene.stage({ pickIndex: 0 });
+    const option = run.options()[0];
+    game.input.mouse.x = option.x;
+    game.input.mouse.y = option.y;
+    step(game, 30);
+    return;
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
+
+  if (name === 'reward') {
+    // The first seed whose first elite is beaten: its spoils, with the gold already taken.
+    for (let s = seed; s < seed + MAX_SEEDS; s += 1) {
+      const run = createRun(s);
+      const r = autoAdvance(run, (rr, rm) => rm.type === 'elite');
+      if (!r.next) continue;
+      run.travel(r.next);
+      const c = createCombat(run, run.encounterFor(r.next), run.rng.fight);
+      if (autoFight(c) !== 'won') continue;
+      run.finishCombat(c, 'elite');
+      game.run = run;
+      game.goto('reward', { kind: 'elite' });
+      game.scene.stage({ gold: true, hoverCard: 1 });
+      game.input.mouse.y = 470;
+      step(game, 100);
+      return;
+    }
+    throw new Error('no seed beat an elite');
   }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+
+  if (name === 'end') {
+    for (let s = seed; s < seed + MAX_SEEDS; s += 1) {
+      const run = createRun(s);
+      if (autoAdvance(run, () => false).ended === 'won') {
+        game.run = run;
+        game.goto('end', { won: true });
+        step(game, 20);
+        return;
+      }
+    }
+    throw new Error('no winning seed');
+  }
+
+  // combat (the cover): an elite with company, on its second turn, one attack landing and the next card aimed.
+  // Among the first seeds, the elite fight whose second-turn hand shows the most different cards and types.
+  let best = null;
+  for (let s = seed; s < seed + 40; s += 1) {
+    const run = createRun(s);
+    const r = autoAdvance(run, (rr, rm) => rm.type === 'elite' && rm.row >= 4);
+    if (!r.next) continue;
+    const enemies = run.encounterFor(r.next);
+    if (enemies.length < 2) continue;
+    run.travel(r.next);
+    const c = createCombat(run, enemies, run.rng.fight);
+    c.start();
+    playTurn(c);
+    runEnemyTurn(c);
+    if (c.phase !== 'player') continue;
+    const attacks = c.hand.filter((card) => CARDS[card.id].type === 'attack' && card.id !== 'ember_cut').length;
+    const score = new Set(c.hand.map((card) => card.id)).size * 2 + new Set(c.hand.map((card) => CARDS[card.id].type)).size * 3
+      + Math.min(2, attacks) * 3 + (c.player.st.kindle ? 2 : 0) + c.hand.length + c.living().length * 2;
+    if (!best || score > best.score) best = { run, room: r.next, c, score };
+  }
+  const { run, room, c } = best;
+  game.run = run;
+  game.goto('combat', { node: room, combat: c, quiet: true, frozen: true });
+  c.events.length = 0;
+  game.scene.settle();
+  // Land one attack (the cheapest, so energy is left), then lift the strongest remaining attack and aim it.
+  const target = c.enemies.findIndex((e) => e.alive);
+  const attackOrder = c.hand.map((card, i) => i).filter((i) => CARDS[c.hand[i].id].target === 'enemy' && c.canPlay(c.hand[i]))
+    .sort((a, b) => c.effectiveCost(c.hand[a]) - c.effectiveCost(c.hand[b]));
+  if (attackOrder.length >= 2) game.scene.playCard(attackOrder[0], target);
+  const aimIndex = c.hand.map((card, i) => i).filter((i) => CARDS[c.hand[i].id].target === 'enemy' && c.canPlay(c.hand[i]))
+    .sort((a, b) => (c.previewCardDamage(c.hand[b], c.enemies[target]) ?? 0) - (c.previewCardDamage(c.hand[a], c.enemies[target]) ?? 0))[0];
+  if (aimIndex !== undefined) game.scene.stage({ select: aimIndex, aim: target });
+  step(game, 9);
 }
