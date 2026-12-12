@@ -21,6 +21,20 @@ export const STATUSES = {
 /** Status ids in the order chips are drawn. */
 export const STATUS_ORDER = ['kindle', 'fervor', 'rite', 'bristle', 'steady', 'scorch', 'brittle', 'dim', 'hearthfire', 'emberpact', 'lanternshell', 'pyrecrown', 'waxen'];
 
+/** The rules a keyword stands for, shown beside a lifted card. */
+export const KEYWORD_TIPS = {
+  Kindle: 'Stored flame. Stacks up; Flare cards spend all of it.',
+  Flare: 'Spends all your Kindle: bonus damage per stack spent.',
+  Scorch: 'Burns at the start of its turn, ignoring Ward, then fades by 1.',
+  Ward: 'Blocks damage until your next turn.',
+  Brittle: 'Takes 50% more attack damage. Fades by 1 each turn.',
+  Dim: 'Deals 25% less attack damage. Fades by 1 each turn.',
+  Bristle: 'Attackers take this much damage per hit.',
+  Steady: 'Your Ward is kept at the start of next turn.',
+  Exhaust: 'Removed for the rest of this fight once played.',
+  Energy: 'Spent to play cards. Refills to 3 each turn.',
+};
+
 /** Words highlighted in card text, with the colour they take. */
 export const KEYWORDS = {
   Kindle: '#ffb347', Flare: '#ffd36b', Scorch: '#ff7a3d', Scorched: '#ff7a3d', Ward: '#7fd0ff', Brittle: '#9fd8ff',

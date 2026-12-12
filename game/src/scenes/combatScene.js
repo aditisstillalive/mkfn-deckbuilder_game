@@ -4,8 +4,8 @@
 // one enemy at a time, so each blow reads before the next.
 
 import { COLOR, FONT } from '../core/config.js';
-import { CARDS } from '../data/cards.js';
-import { STATUSES } from '../data/statuses.js';
+import { CARDS, cardText } from '../data/cards.js';
+import { STATUSES, KEYWORDS, KEYWORD_TIPS } from '../data/statuses.js';
 import { createCombat } from '../rules/combat.js';
 import { drawBackdrop } from '../view/backdrop.js';
 import { drawCard, drawCardBack, CARD_W, CARD_H } from '../view/cardView.js';
@@ -375,6 +375,7 @@ export function createCombatScene(game, params) {
     drawEndTurn(ctx);
     drawHand(ctx);
     drawTargeting(ctx);
+    drawKeywordTips(ctx);
     for (const f of flights) {
       const k = ease.inOut(Math.min(1, f.t));
       const x = lerp(f.x0, f.x1, k);
@@ -562,6 +563,44 @@ export function createCombatScene(game, params) {
         label(ctx, String((i + 1) % 10), kx, ky + 1, { size: 12, align: 'center', color: '#e8d6b0', outline: false });
       }
     }
+  }
+
+  /** Beside the hovered card: what each keyword on it means, so a combo reads without leaving the hand. */
+  function drawKeywordTips(ctx) {
+    if (hover < 0 || dragging || selected >= 0) return;
+    const card = c.hand[hover];
+    const v = card && vis.get(card);
+    if (!v) return;
+    const text = cardText(card);
+    const words = Object.keys(KEYWORD_TIPS).filter((k) => new RegExp(`\\b${k}`).test(text));
+    if (CARDS[card.id].exhaust) words.push('Exhaust');
+    if (!words.length) return;
+    const w = 250;
+    const right = v.x + (CARD_W / 2) * v.s + 12;
+    const x = right + w > 1270 ? v.x - (CARD_W / 2) * v.s - 12 - w : right;
+    let y = v.y - (CARD_H / 2) * v.s;
+    ctx.save();
+    for (const word of [...new Set(words)]) {
+      const lines = wrap(ctx, KEYWORD_TIPS[word], w - 20, font(12, 'normal'));
+      const h = 26 + lines.length * 15;
+      panel(ctx, x, y, w, h, { fill: 'rgba(14,10,20,0.94)', stroke: KEYWORDS[word] ?? COLOR.gold, r: 8 });
+      label(ctx, word, x + 10, y + 13, { size: 14, color: KEYWORDS[word] ?? COLOR.gold, outline: false });
+      lines.forEach((line, i) => label(ctx, line, x + 10, y + 31 + i * 15, { size: 12, weight: 'normal', color: '#e9dfcf', outline: false }));
+      y += h + 6;
+    }
+    ctx.restore();
+  }
+
+  function wrap(ctx, text, width, f) {
+    ctx.font = f;
+    const out = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const trial = line ? `${line} ${word}` : word;
+      if (ctx.measureText(trial).width > width && line) { out.push(line); line = word; } else line = trial;
+    }
+    if (line) out.push(line);
+    return out;
   }
 
   function currentAim() {

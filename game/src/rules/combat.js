@@ -154,6 +154,8 @@ export function createCombat(run, enemyIds, rng) {
   function start() {
     c.draw = rng.shuffle(run.deck.map((card) => ({ ...card })));
     for (const e of c.enemies) chooseIntent(e);
+    note(`${c.enemies.map((e) => e.name).join(', ')} block${c.enemies.length === 1 ? 's' : ''} the way.`);
+    note(`You draw ${RUN.handSize} from a deck of ${c.draw.length}.`);
     for (const charm of c.charms) if (charm.combatStart) charm.combatStart(c);
     startPlayerTurn();
   }
