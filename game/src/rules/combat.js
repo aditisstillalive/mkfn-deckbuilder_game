@@ -368,12 +368,17 @@ export function createCombat(run, enemyIds, rng) {
     return base;
   }
 
-  /** What the attack's first hit deals now, with every modifier and an unspent first-attack charm. */
+  /** What each hit of the attack deals now, after Fervor, Dim and Brittle. */
   function previewCardDamage(card, e) {
     const base = previewCardBase(card, e);
     if (base === null) return null;
-    const extra = c.firstAttackDone ? 0 : c.charms.reduce((sum, ch) => sum + (ch.firstAttackBonus || 0), 0);
-    return attackDamage(c.player, e || { st: {} }, base) + extra;
+    return attackDamage(c.player, e || { st: {} }, base);
+  }
+
+  /** Extra damage the attack's first hit only would add now (an unspent first-attack charm). */
+  function previewFirstBonus(card) {
+    if (CARDS[card.id].type !== 'attack' || c.firstAttackDone) return 0;
+    return c.charms.reduce((sum, ch) => sum + (ch.firstAttackBonus || 0), 0);
   }
 
   /** How many times an attack hits if played now. */
@@ -385,7 +390,7 @@ export function createCombat(run, enemyIds, rng) {
 
   Object.assign(c, {
     start, startPlayerTurn, endPlayerTurn, enemyAct, endEnemyTurn, play, canPlay, effectiveCost, needsTarget,
-    previewIntent, incoming, previewCardDamage, previewCardBase, previewHits, living, drawCards, gainWard, applyStatus, gainKindle, attackDamage,
+    previewIntent, incoming, previewCardDamage, previewCardBase, previewHits, previewFirstBonus, living, drawCards, gainWard, applyStatus, gainKindle, attackDamage,
   });
   c.enemies = enemyIds.map((id, slot) => makeEnemy(id, slot));
   return c;

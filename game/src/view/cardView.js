@@ -11,7 +11,7 @@ export const CARD_W = 150;
 export const CARD_H = 212;
 
 /** The big number on the art: damage (with hit count), Ward, or Kindle, whichever the card is about. */
-function cardBadge(card, preview, previewBase, liveHits) {
+function cardBadge(card, preview, previewBase, liveHits, bonus = 0) {
   const def = CARDS[card.id];
   const v = cardValues(card);
   if (def.type === 'attack') {
@@ -21,8 +21,10 @@ function cardBadge(card, preview, previewBase, liveHits) {
     // A live preview is green when Fervor, Brittle or a charm lift it, red when Dim cuts it. The baseline already
     // counts what the card itself adds (Kindle spent by a Flare, Ward for Ash Ram), so those stay white.
     const base = previewBase ?? (v.dmg ?? 0);
-    const textColor = preview === undefined || preview === base ? '#ffffff' : preview > base ? '#9dff8a' : '#ff9a8a';
-    return { glyph: 'sword', color: '#ff6a55', text: hits > 1 ? `${n}x${hits}` : `${n}`, textColor };
+    const textColor = preview === undefined || (preview === base && !bonus) ? '#ffffff' : preview + bonus > base ? '#9dff8a' : '#ff9a8a';
+    // A first-hit bonus lands once: a single hit adds it in, a multi-hit shows it apart (4x2+8).
+    const text = hits > 1 ? `${n}x${hits}${bonus ? `+${bonus}` : ''}` : `${n + bonus}`;
+    return { glyph: 'sword', color: '#ff6a55', text, textColor };
   }
   if (v.ward) return { glyph: 'shield', color: '#7fd0ff', text: `${v.ward}` };
   if (v.kindle) return { glyph: 'flame', color: '#ffb347', text: `+${v.kindle}` };
@@ -33,7 +35,7 @@ function cardBadge(card, preview, previewBase, liveHits) {
 /**
  * Draw a card centred on (x, y).
  * opts: scale, rot, cost (effective cost), affordable, glow (colour), preview (damage now), previewBase (the card's own
- * damage before modifiers), hits (live hit count), dimmed.
+ * damage before modifiers), hits (live hit count), bonus (first-hit extra), dimmed.
  */
 export function drawCard(ctx, card, x, y, opts = {}) {
   const def = CARDS[card.id];
@@ -90,7 +92,7 @@ export function drawCard(ctx, card, x, y, opts = {}) {
   ctx.stroke();
 
   // Value badge.
-  const badge = cardBadge(card, opts.preview, opts.previewBase, opts.hits);
+  const badge = cardBadge(card, opts.preview, opts.previewBase, opts.hits, opts.bonus);
   if (badge) {
     ctx.save();
     ctx.font = font(22, '900');

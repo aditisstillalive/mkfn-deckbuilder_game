@@ -11,6 +11,9 @@ import { drawFigure } from '../view/figures.js';
 import { label, labelWrapped, panel, glow } from '../view/canvas.js';
 import { CARDS, cardName } from '../data/cards.js';
 
+/** "1 elite", "8 fights". */
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function createEndScene(game, params) {
   const { run, ui, fx } = game;
   const won = params.won;
@@ -32,7 +35,7 @@ export function createEndScene(game, params) {
     panel(ctx, 30, 140, 380, 640, { fill: 'rgba(16,12,22,0.88)', stroke: 'rgba(201,162,90,0.45)' });
     label(ctx, 'THE ROAD WALKED', 220, 162, { size: 12, align: 'center', color: COLOR.gold, outline: false });
     drawMap(ctx, run, { t, transform: { x: 4, y: 110, s: 0.46, sy: 0.84 }, options: [] });
-    label(ctx, `${run.path.length} rooms · ${run.stats.fights} fights · ${run.stats.elites} elites`, 220, 764, { size: 13, align: 'center', color: COLOR.dim, outline: false });
+    label(ctx, [count(run.path.length, 'room'), count(run.stats.fights, 'fight'), count(run.stats.elites, 'elite')].join(' · '), 220, 764, { size: 13, align: 'center', color: COLOR.dim, outline: false });
 
     // Numbers.
     panel(ctx, 430, 140, 420, 300, { fill: 'rgba(16,12,22,0.88)', stroke: 'rgba(201,162,90,0.45)' });
@@ -75,18 +78,19 @@ export function createEndScene(game, params) {
       groups.get(key).n += 1;
     }
     const list = [...groups.values()].sort((a, b) => RANK[CARDS[a.card.id].rarity] - RANK[CARDS[b.card.id].rarity] || b.n - a.n || cardName(a.card).localeCompare(cardName(b.card)));
-    const listRows = 10;
+    // Two balanced columns (at most 10 rows each) so the list fills its half of the panel.
+    const listRows = Math.min(10, Math.max(1, Math.ceil(list.length / 2)));
     const shownList = list.length > listRows * 2 ? list.slice(0, listRows * 2 - 1) : list;
     shownList.forEach(({ card, n }, i) => {
-      const x = 452 + Math.floor(i / listRows) * 186;
+      const x = 452 + Math.floor(i / listRows) * 176;
       const y = 502 + (i % listRows) * 19.5;
       ctx.fillStyle = TYPE_COLORS[CARDS[card.id].type][0];
       ctx.fillRect(x, y - 7, 4, 14);
       label(ctx, cardName(card), x + 10, y, { size: 13, color: card.up ? '#9dff8a' : '#e8d6c0', outline: false, maxWidth: 136 });
-      label(ctx, `x${n}`, x + 172, y, { size: 13, align: 'right', color: COLOR.dim, outline: false });
+      label(ctx, `x${n}`, x + 164, y, { size: 13, align: 'right', color: COLOR.dim, outline: false });
     });
-    if (shownList.length < list.length) label(ctx, `+${list.length - shownList.length} more`, 452 + 186 + 10, 502 + (listRows - 1) * 19.5, { size: 13, color: COLOR.dim, outline: false });
-    list.slice(0, 4).forEach(({ card }, i) => drawCard(ctx, card, 889 + i * 104, 594, { scale: 0.68 }));
+    if (shownList.length < list.length) label(ctx, `+${list.length - shownList.length} more`, 452 + 176 + 10, 502 + (listRows - 1) * 19.5, { size: 13, color: COLOR.dim, outline: false });
+    list.slice(0, 4).forEach(({ card }, i) => drawCard(ctx, card, 867 + i * 106, 594, { scale: 0.68 }));
 
     ui.button(ctx, { x: 740, y: 724, w: 200, h: 54 }, 'New Run', () => game.newRun(), { primary: true, hot: true, sub: 'Enter', size: 21 });
     ui.button(ctx, { x: 960, y: 724, w: 160, h: 54 }, 'Title', () => game.goto('title'), { sub: 'Esc', size: 19 });

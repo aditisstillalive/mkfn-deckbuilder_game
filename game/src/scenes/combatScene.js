@@ -111,17 +111,18 @@ export function createCombatScene(game, params) {
   function tryPlay(index, enemy) {
     const card = c.hand[index];
     if (!card) return false;
-    if (!c.canPlay(card)) { sfx.deny(); fx.number(640, 560, 'Not enough Energy', COLOR.mana, { size: 22, vy: -60, vx: 0 }); return false; }
+    if (!c.canPlay(card)) { denyEnergy(); return false; }
     const needs = c.needsTarget(card);
     const target = needs ? (enemy ?? c.living()[kbTarget % c.living().length]) : null;
     const from = vis.get(card) ?? { x: 640, y: 640, rot: 0, s: 1 };
     const preview = CARDS[card.id].type === 'attack' ? c.previewCardDamage(card, target) : undefined;
     const previewBase = CARDS[card.id].type === 'attack' ? c.previewCardBase(card, target) : undefined;
     const hits = c.previewHits(card);
+    const bonus = c.previewFirstBonus(card);
     const ok = c.play(index, target ? c.enemies.indexOf(target) : -1);
     if (!ok) return false;
     const to = target ? unitPos(target) : CARDS[card.id].type === 'power' ? { x: HERO.x, y: HERO.y - 100 } : { x: 640, y: 380 };
-    flights.push({ card, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, dur: 0.22, rot: from.rot, s: from.s, preview, previewBase, hits });
+    flights.push({ card, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, dur: 0.22, rot: from.rot, s: from.s, preview, previewBase, hits, bonus });
     selected = -1;
     dragging = false;
     hover = -1;
@@ -386,7 +387,7 @@ export function createCombatScene(game, params) {
       const y = lerp(f.y0, f.y1, k) - Math.sin(k * Math.PI) * (f.discard ? 40 : 80);
       ctx.save();
       ctx.globalAlpha = f.discard ? 1 - k * 0.5 : 1 - k * 0.3;
-      drawCard(ctx, f.card, x, y, { scale: lerp(f.s, f.discard ? 0.25 : 0.5, k), rot: lerp(f.rot, f.discard ? 0.6 : 0, k), preview: f.preview, previewBase: f.previewBase, hits: f.hits });
+      drawCard(ctx, f.card, x, y, { scale: lerp(f.s, f.discard ? 0.25 : 0.5, k), rot: lerp(f.rot, f.discard ? 0.6 : 0, k), preview: f.preview, previewBase: f.previewBase, hits: f.hits, bonus: f.bonus });
       ctx.restore();
     }
     fx.draw(ctx);
@@ -554,7 +555,7 @@ export function createCombatScene(game, params) {
       const preview = attack ? c.previewCardDamage(card, aim) : undefined;
       const previewBase = attack ? c.previewCardBase(card, aim) : undefined;
       drawCard(ctx, card, v.x, v.y, {
-        scale: v.s, rot: v.rot, cost: c.effectiveCost(card), affordable, preview, previewBase, hits: c.previewHits(card),
+        scale: v.s, rot: v.rot, cost: c.effectiveCost(card), affordable, preview, previewBase, hits: c.previewHits(card), bonus: c.previewFirstBonus(card),
         glow: i === selected ? '#ff6a4a' : affordable && c.phase === 'player' ? (i === hover ? '#ffe2a8' : 'rgba(255,200,120,0.55)') : undefined,
         dimmed: !affordable,
       });
@@ -659,15 +660,25 @@ export function createCombatScene(game, params) {
     ctx.fill();
     ctx.restore();
     if (aim) {
-      const dmg = c.previewCardDamage(card, aim);
-      if (dmg !== null) {
+      const per = c.previewCardDamage(card, aim);
+      if (per !== null) {
+        // The total this card would deal, beside the arrowhead (away from the hit numbers rising off the target).
+        const hits = c.previewHits(card);
+        const bonus = c.previewFirstBonus(card);
         const pos = unitPos(aim);
-        ctx.save();
-        ctx.font = font(18, 'bold');
-        label(ctx, `${dmg} dmg${aim.block ? ` (${aim.block} Ward)` : ''}`, pos.x, pos.y + 30, { size: 18, align: 'center', color: '#ffd0c0' });
-        ctx.restore();
+        const left = pos.x > 1060;
+        const x = pos.x + (left ? -58 : 58);
+        label(ctx, `${per * hits + bonus} dmg`, x, pos.y + 4, { size: 20, align: left ? 'right' : 'left', color: '#ffd0c0' });
+        const detail = [hits > 1 ? `${per}x${hits}${bonus ? `+${bonus}` : ''}` : '', aim.block ? `${aim.block} Ward first` : ''].filter(Boolean).join(' · ');
+        if (detail) label(ctx, detail, x, pos.y + 26, { size: 13, align: left ? 'right' : 'left', color: '#e8c8b8' });
       }
     }
+  }
+
+  /** Same answer whichever way a card too dear for the Energy left was tried: mouse, key or drag. */
+  function denyEnergy() {
+    sfx.deny();
+    fx.number(640, 560, 'Not enough Energy', COLOR.mana, { size: 22, vy: -60, vx: 0 });
   }
 
   function sortedCopy(cards) {
@@ -686,7 +697,7 @@ export function createCombatScene(game, params) {
     }
     const i = cardAt(x, y);
     if (i >= 0) {
-      if (!c.canPlay(c.hand[i])) { sfx.deny(); return; }
+      if (!c.canPlay(c.hand[i])) { denyEnergy(); return; }
       selected = i;
       dragging = true;
       keyboardAim = false;
@@ -720,7 +731,7 @@ export function createCombatScene(game, params) {
       const i = key === '0' ? 9 : Number(key) - 1;
       if (i >= c.hand.length) return;
       if (selected === i) { tryPlay(i, c.needsTarget(c.hand[i]) ? c.living()[kbTarget % c.living().length] : null); return; }
-      if (!c.canPlay(c.hand[i])) { sfx.deny(); return; }
+      if (!c.canPlay(c.hand[i])) { denyEnergy(); return; }
       selected = i;
       keyboardAim = true;
       dragging = false;
