@@ -1,15 +1,15 @@
 // The end of a run, won or lost: the route walked traced on a small map, the run's numbers, the final deck and
 // the charms carried, then New Run (Enter).
 
-import { COLOR, FONT } from '../core/config.js';
+import { COLOR, FONT, TYPE_COLORS } from '../core/config.js';
 import { CHARMS } from '../data/charms.js';
 import { drawBackdrop } from '../view/backdrop.js';
 import { drawCard } from '../view/cardView.js';
 import { drawMap } from '../view/mapView.js';
 import { drawGlyph } from '../view/glyphs.js';
 import { drawFigure } from '../view/figures.js';
-import { label, panel, glow } from '../view/canvas.js';
-import { CARDS } from '../data/cards.js';
+import { label, labelWrapped, panel, glow } from '../view/canvas.js';
+import { CARDS, cardName } from '../data/cards.js';
 
 export function createEndScene(game, params) {
   const { run, ui, fx } = game;
@@ -50,26 +50,43 @@ export function createEndScene(game, params) {
     // Charms.
     panel(ctx, 870, 140, 380, 300, { fill: 'rgba(16,12,22,0.88)', stroke: 'rgba(201,162,90,0.45)' });
     label(ctx, `CHARMS CARRIED · ${run.charms.length}`, 1060, 162, { size: 12, align: 'center', color: COLOR.gold, outline: false });
-    run.charms.slice(0, 7).forEach((id, i) => {
+    // With few charms the hero stands in the corner; with many the list takes the whole panel.
+    const roomy = run.charms.length <= 3;
+    let cy = 186;
+    run.charms.slice(0, 6).forEach((id) => {
       const ch = CHARMS[id];
-      const y = 194 + i * 34;
-      drawGlyph(ctx, ch.glyph, 898, y, 22, ch.color);
-      label(ctx, ch.name, 918, y - 6, { size: 14, color: ch.color, outline: false });
-      label(ctx, ch.desc, 918, y + 9, { size: 11, color: COLOR.dim, outline: false, weight: 'normal', maxWidth: 320 });
+      drawGlyph(ctx, ch.glyph, 898, cy + 6, 22, ch.color);
+      label(ctx, ch.name, 918, cy, { size: 14, color: ch.color, outline: false });
+      const n = labelWrapped(ctx, ch.desc, 918, cy + 16, roomy ? 220 : 320, { size: 11, lineHeight: 13, maxLines: 2, color: COLOR.dim, outline: false, weight: 'normal' });
+      cy += 24 + n * 13;
     });
-    drawFigure(ctx, won ? 'hero' : 'taper', 1160, 430, won ? 0.8 : 0.5, t);
+    if (run.charms.length > 6) label(ctx, `+${run.charms.length - 6} more`, 918, cy, { size: 12, color: COLOR.dim, outline: false });
+    if (roomy) drawFigure(ctx, won ? 'hero' : 'taper', 1160, 430, won ? 0.8 : 0.5, t);
 
     // Final deck.
     panel(ctx, 430, 456, 820, 254, { fill: 'rgba(16,12,22,0.88)', stroke: 'rgba(201,162,90,0.45)' });
     label(ctx, `FINAL DECK · ${run.deck.length} CARDS`, 840, 476, { size: 12, align: 'center', color: COLOR.gold, outline: false });
-    const deck = run.deck.slice().sort((a, b) => CARDS[b.id].rarity.localeCompare(CARDS[a.id].rarity) || CARDS[a.id].name.localeCompare(CARDS[b.id].name));
-    const perRow = Math.ceil(deck.length / 2);
-    const step = Math.min(82, 740 / Math.max(1, perRow - 1));
-    deck.forEach((card, i) => {
-      const row = i < perRow ? 0 : 1;
-      const col = row ? i - perRow : i;
-      drawCard(ctx, card, 478 + col * step, 545 + row * 112, { scale: 0.48 });
+    // Every card as a counted list on the left; the four rarest shown face up on the right.
+    const RANK = { rare: 0, uncommon: 1, common: 2, starter: 3 };
+    const groups = new Map();
+    for (const card of run.deck) {
+      const key = `${card.id}${card.up ? '+' : ''}`;
+      if (!groups.has(key)) groups.set(key, { card, n: 0 });
+      groups.get(key).n += 1;
+    }
+    const list = [...groups.values()].sort((a, b) => RANK[CARDS[a.card.id].rarity] - RANK[CARDS[b.card.id].rarity] || b.n - a.n || cardName(a.card).localeCompare(cardName(b.card)));
+    const listRows = 10;
+    const shownList = list.length > listRows * 2 ? list.slice(0, listRows * 2 - 1) : list;
+    shownList.forEach(({ card, n }, i) => {
+      const x = 452 + Math.floor(i / listRows) * 186;
+      const y = 502 + (i % listRows) * 19.5;
+      ctx.fillStyle = TYPE_COLORS[CARDS[card.id].type][0];
+      ctx.fillRect(x, y - 7, 4, 14);
+      label(ctx, cardName(card), x + 10, y, { size: 13, color: card.up ? '#9dff8a' : '#e8d6c0', outline: false, maxWidth: 136 });
+      label(ctx, `x${n}`, x + 172, y, { size: 13, align: 'right', color: COLOR.dim, outline: false });
     });
+    if (shownList.length < list.length) label(ctx, `+${list.length - shownList.length} more`, 452 + 186 + 10, 502 + (listRows - 1) * 19.5, { size: 13, color: COLOR.dim, outline: false });
+    list.slice(0, 4).forEach(({ card }, i) => drawCard(ctx, card, 889 + i * 104, 594, { scale: 0.68 }));
 
     ui.button(ctx, { x: 740, y: 724, w: 200, h: 54 }, 'New Run', () => game.newRun(), { primary: true, hot: true, sub: 'Enter', size: 21 });
     ui.button(ctx, { x: 960, y: 724, w: 160, h: 54 }, 'Title', () => game.goto('title'), { sub: 'Esc', size: 19 });

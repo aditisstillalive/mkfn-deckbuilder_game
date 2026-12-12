@@ -31,10 +31,11 @@ export function stageShot(name, game, seed) {
     const { run } = findRoom(seed, (r, room) => room.row >= 6 && r.options().length >= 3, (r) => r.options().length >= 3);
     game.run = run;
     game.goto('map');
+    // The first road is picked from the keyboard (it glows on the map); the pointer rests on the side panel's
+    // matching row, so no tooltip hides the floor being left.
     game.scene.stage({ pickIndex: 0 });
-    const option = run.options()[0];
-    game.input.mouse.x = option.x;
-    game.input.mouse.y = option.y;
+    game.input.mouse.x = 1100;
+    game.input.mouse.y = 210;
     step(game, 30);
     return;
   }
@@ -49,8 +50,12 @@ export function stageShot(name, game, seed) {
       const c = createCombat(run, run.encounterFor(r.next), run.rng.fight);
       if (autoFight(c) !== 'won') continue;
       run.finishCombat(c, 'elite');
+      // Three cards that pull different ways: no two lead with the same combo tag.
+      const choices = run.cardChoices('elite');
+      const leads = new Set(choices.map((id) => (CARDS[id].tags || ['none'])[0]));
+      if (choices.length < 3 || leads.size < 3) continue;
       game.run = run;
-      game.goto('reward', { kind: 'elite' });
+      game.goto('reward', { kind: 'elite', choices });
       game.scene.stage({ gold: true, hoverCard: 1 });
       game.input.mouse.y = 470;
       step(game, 100);
@@ -62,7 +67,7 @@ export function stageShot(name, game, seed) {
   if (name === 'end') {
     for (let s = seed; s < seed + MAX_SEEDS; s += 1) {
       const run = createRun(s);
-      if (autoAdvance(run, () => false).ended === 'won') {
+      if (autoAdvance(run, () => false).ended === 'won' && run.stats.elites >= 1) {
         game.run = run;
         game.goto('end', { won: true });
         step(game, 20);
@@ -105,5 +110,6 @@ export function stageShot(name, game, seed) {
   const aimIndex = c.hand.map((card, i) => i).filter((i) => CARDS[c.hand[i].id].target === 'enemy' && c.canPlay(c.hand[i]))
     .sort((a, b) => (c.previewCardDamage(c.hand[b], c.enemies[target]) ?? 0) - (c.previewCardDamage(c.hand[a], c.enemies[target]) ?? 0))[0];
   if (aimIndex !== undefined) game.scene.stage({ select: aimIndex, aim: target });
-  step(game, 9);
+  // Long enough for the played card to land and vanish; its damage number is still rising.
+  step(game, 16);
 }

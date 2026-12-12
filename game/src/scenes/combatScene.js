@@ -75,7 +75,7 @@ export function createCombatScene(game, params) {
 
   function handSlots() {
     const n = c.hand.length;
-    const spacing = n > 1 ? Math.min(122, 640 / (n - 1)) : 0;
+    const spacing = n > 1 ? Math.min(150, 720 / (n - 1)) : 0;
     const mid = (n - 1) / 2;
     return c.hand.map((card, i) => {
       let x = 640 + (i - mid) * spacing;
@@ -83,7 +83,7 @@ export function createCombatScene(game, params) {
       let rot = (i - mid) * 0.045;
       let s = 1;
       if (hover >= 0 && hover !== i && selected < 0) x += (i < hover ? -1 : 1) * Math.max(0, 60 - Math.abs(i - hover) * 14);
-      if (i === selected) { y = 640; rot = 0; s = 1.12; }
+      if (i === selected) { y = 678; rot = 0; s = 1.04; }  // lifted, but below the enemies' HP bars and status chips
       else if (i === hover && !dragging) { y = 612; rot = 0; s = 1.22; }
       return { x, y, rot, s };
     });
@@ -115,10 +115,13 @@ export function createCombatScene(game, params) {
     const needs = c.needsTarget(card);
     const target = needs ? (enemy ?? c.living()[kbTarget % c.living().length]) : null;
     const from = vis.get(card) ?? { x: 640, y: 640, rot: 0, s: 1 };
+    const preview = CARDS[card.id].type === 'attack' ? c.previewCardDamage(card, target) : undefined;
+    const previewBase = CARDS[card.id].type === 'attack' ? c.previewCardBase(card, target) : undefined;
+    const hits = c.previewHits(card);
     const ok = c.play(index, target ? c.enemies.indexOf(target) : -1);
     if (!ok) return false;
     const to = target ? unitPos(target) : CARDS[card.id].type === 'power' ? { x: HERO.x, y: HERO.y - 100 } : { x: 640, y: 380 };
-    flights.push({ card, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, dur: 0.22, rot: from.rot, s: from.s });
+    flights.push({ card, x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, dur: 0.22, rot: from.rot, s: from.s, preview, previewBase, hits });
     selected = -1;
     dragging = false;
     hover = -1;
@@ -288,6 +291,7 @@ export function createCombatScene(game, params) {
     if (!params.quiet) consumeEvents();
     else c.events.length = 0;
     for (const card of c.hand) if (!vis.has(card)) vis.set(card, { x: DRAW_PILE.x, y: DRAW_PILE.y, rot: -0.4, s: 0.3 });
+    enemyLayout();
   };
 
   scene.update = (dt) => {
@@ -382,7 +386,7 @@ export function createCombatScene(game, params) {
       const y = lerp(f.y0, f.y1, k) - Math.sin(k * Math.PI) * (f.discard ? 40 : 80);
       ctx.save();
       ctx.globalAlpha = f.discard ? 1 - k * 0.5 : 1 - k * 0.3;
-      drawCard(ctx, f.card, x, y, { scale: lerp(f.s, f.discard ? 0.25 : 0.5, k), rot: lerp(f.rot, f.discard ? 0.6 : 0, k) });
+      drawCard(ctx, f.card, x, y, { scale: lerp(f.s, f.discard ? 0.25 : 0.5, k), rot: lerp(f.rot, f.discard ? 0.6 : 0, k), preview: f.preview, previewBase: f.previewBase, hits: f.hits });
       ctx.restore();
     }
     fx.draw(ctx);
@@ -546,16 +550,18 @@ export function createCombatScene(game, params) {
       const v = vis.get(card) ?? slots[i];
       const affordable = c.canPlay(card) || c.phase !== 'player';
       const aim = i === selected ? currentAim() : null;
-      const preview = CARDS[card.id].type === 'attack' ? c.previewCardDamage(card, aim) : undefined;
+      const attack = CARDS[card.id].type === 'attack';
+      const preview = attack ? c.previewCardDamage(card, aim) : undefined;
+      const previewBase = attack ? c.previewCardBase(card, aim) : undefined;
       drawCard(ctx, card, v.x, v.y, {
-        scale: v.s, rot: v.rot, cost: c.effectiveCost(card), affordable, preview,
+        scale: v.s, rot: v.rot, cost: c.effectiveCost(card), affordable, preview, previewBase, hits: c.previewHits(card),
         glow: i === selected ? '#ff6a4a' : affordable && c.phase === 'player' ? (i === hover ? '#ffe2a8' : 'rgba(255,200,120,0.55)') : undefined,
         dimmed: !affordable,
       });
       if (i < 10 && c.phase === 'player' && !dragging && i !== hover && i !== selected) {
-        // The number key that plays it, on the card's top-right corner.
-        const kx = v.x + Math.cos(v.rot) * 60 * v.s + Math.sin(v.rot) * 92 * v.s;
-        const ky = v.y + Math.sin(v.rot) * 60 * v.s - Math.cos(v.rot) * 92 * v.s;
+        // The number key that plays it, on the top edge above the title.
+        const kx = v.x + Math.cos(v.rot) * 60 * v.s + Math.sin(v.rot) * 106 * v.s;
+        const ky = v.y + Math.sin(v.rot) * 60 * v.s - Math.cos(v.rot) * 106 * v.s;
         ctx.beginPath();
         ctx.arc(kx, ky, 10, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(12,8,16,0.85)';
@@ -578,7 +584,7 @@ export function createCombatScene(game, params) {
     const w = 250;
     const right = v.x + (CARD_W / 2) * v.s + 12;
     const x = right + w > 1270 ? v.x - (CARD_W / 2) * v.s - 12 - w : right;
-    let y = v.y - (CARD_H / 2) * v.s;
+    let y = v.y - (CARD_H / 2) * v.s + 44;  // below the enemy name and HP bar
     ctx.save();
     for (const word of [...new Set(words)]) {
       const lines = wrap(ctx, KEYWORD_TIPS[word], w - 20, font(12, 'normal'));
@@ -658,7 +664,7 @@ export function createCombatScene(game, params) {
         const pos = unitPos(aim);
         ctx.save();
         ctx.font = font(18, 'bold');
-        label(ctx, `${dmg} dmg${aim.block ? ` (${aim.block} Ward)` : ''}`, pos.x, pos.y - 34, { size: 18, align: 'center', color: '#ffd0c0' });
+        label(ctx, `${dmg} dmg${aim.block ? ` (${aim.block} Ward)` : ''}`, pos.x, pos.y + 30, { size: 18, align: 'center', color: '#ffd0c0' });
         ctx.restore();
       }
     }
@@ -732,7 +738,7 @@ export function createCombatScene(game, params) {
       tryPlay(selected, c.needsTarget(c.hand[selected]) ? c.living()[kbTarget % c.living().length] : null);
       return;
     }
-    if (key === 'Escape') selected = -1;
+    if (key === 'Escape') { selected = -1; dragging = false; }
   };
 
   /** For staged screenshots: lift a card and aim it at an enemy. */

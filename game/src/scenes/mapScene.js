@@ -10,7 +10,7 @@ import { drawMapBackdrop } from '../view/backdrop.js';
 import { drawHud } from '../view/hud.js';
 import { drawMap } from '../view/mapView.js';
 import { drawGlyph, ROOM_GLYPH } from '../view/glyphs.js';
-import { label, panel, roundRect, lerp, ease, glow } from '../view/canvas.js';
+import { label, labelWrapped, wrapLines, font, panel, roundRect, lerp, ease, glow } from '../view/canvas.js';
 
 export function createMapScene(game) {
   const { run, fx, sfx, ui } = game;
@@ -97,7 +97,8 @@ export function createMapScene(game) {
       ctx.fill();
       drawGlyph(ctx, glyph, x + 36, y, 20, color);
       label(ctx, def.name, x + 56, y, { size: 16, family: FONT.title, color });
-      label(ctx, def.desc, x + 356, y, { size: 11, align: 'right', color: COLOR.dim, outline: false, weight: 'normal', maxWidth: 210 });
+      const lines = Math.min(2, wrapLines(ctx, def.desc, 226, font(11, 'normal')).length);
+      labelWrapped(ctx, def.desc, x + 356, y - (lines - 1) * 6, 226, { size: 11, lineHeight: 12, maxLines: 2, align: 'right', color: COLOR.dim, outline: false, weight: 'normal' });
     });
 
     // Legend with counts.

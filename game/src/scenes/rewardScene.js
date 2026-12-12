@@ -9,7 +9,7 @@ import { drawBackdrop } from '../view/backdrop.js';
 import { drawCard } from '../view/cardView.js';
 import { drawHud } from '../view/hud.js';
 import { drawGlyph } from '../view/glyphs.js';
-import { label, panel, roundRect, lerp, ease } from '../view/canvas.js';
+import { label, labelWrapped, panel, roundRect, lerp, ease } from '../view/canvas.js';
 
 const TAG_NAMES = { kindle: 'Kindle', flare: 'Flare', scorch: 'Scorch', ward: 'Ward' };
 
@@ -44,7 +44,7 @@ export function createRewardScene(game, params) {
     sfx.kindle();
   }
   function takeCard(i) {
-    if (cardDone) return;
+    if (cardDone || !choices[i]) return;
     cardDone = true;
     takenId = choices[i];
     run.addCard(takenId);
@@ -134,8 +134,8 @@ export function createRewardScene(game, params) {
       ctx.lineWidth = 2;
       ctx.stroke();
       drawGlyph(ctx, ch.glyph, 108, 330, 24, ch.color);
-      label(ctx, charmTaken ? `${ch.name} (taken)` : ch.name, 136, 316, { size: 16, color: ch.color, maxWidth: 160 });
-      label(ctx, ch.desc, 136, 340, { size: 11, color: '#d8cdbf', outline: false, weight: 'normal', maxWidth: 164 });
+      label(ctx, charmTaken ? `${ch.name} (taken)` : ch.name, 136, 310, { size: 16, color: ch.color, maxWidth: 160 });
+      labelWrapped(ctx, ch.desc, 136, 332, 160, { size: 11, lineHeight: 13, maxLines: 3, color: '#d8cdbf', outline: false, weight: 'normal' });
       if (chh) ui.tip(ch.name, [ch.desc, 'Click to take this charm.'], ch.color);
     }
     const sum = deckSummary(run.deck);
@@ -167,7 +167,7 @@ export function createRewardScene(game, params) {
 
   scene.onDown = (x, y) => { ui.click(x, y); };
   scene.onKey = (key) => {
-    if (/^[1-3]$/.test(key)) takeCard(Number(key) - 1);
+    if (/^[1-3]$/.test(key) && choices[Number(key) - 1]) takeCard(Number(key) - 1);
     else if (key === 'x' || key === 'X') cardDone = true;
     else if (key === 'g' || key === 'G') takeGold();
     else if (key === 'Enter') finish();

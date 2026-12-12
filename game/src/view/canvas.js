@@ -52,7 +52,7 @@ export function label(ctx, text, x, y, opts = {}) {
   ctx.textBaseline = opts.baseline ?? 'middle';
   if (opts.maxWidth) {
     let size = opts.size ?? 16;
-    while (ctx.measureText(text).width > opts.maxWidth && size > 8) {
+    while (ctx.measureText(text).width > opts.maxWidth && size > (opts.minSize ?? 8)) {
       size -= 1;
       ctx.font = font(size, opts.weight ?? 'bold', opts.family);
     }
@@ -66,6 +66,30 @@ export function label(ctx, text, x, y, opts = {}) {
   ctx.fillStyle = opts.color ?? COLOR.text;
   ctx.fillText(text, x, y);
   ctx.restore();
+}
+
+/** Split plain text into lines no wider than `width` in the given font. */
+export function wrapLines(ctx, text, width, f) {
+  ctx.save();
+  ctx.font = f;
+  const out = [];
+  let line = '';
+  for (const word of String(text).split(' ')) {
+    const trial = line ? `${line} ${word}` : word;
+    if (ctx.measureText(trial).width > width && line) { out.push(line); line = word; } else line = trial;
+  }
+  if (line) out.push(line);
+  ctx.restore();
+  return out;
+}
+
+/** Plain text wrapped to `width`, one label per line from y down. Returns the number of lines drawn. */
+export function labelWrapped(ctx, text, x, y, width, opts = {}) {
+  const size = opts.size ?? 14;
+  const lines = wrapLines(ctx, text, width, font(size, opts.weight ?? 'bold', opts.family)).slice(0, opts.maxLines ?? 9);
+  const lh = opts.lineHeight ?? Math.round(size * 1.2);
+  lines.forEach((line, i) => label(ctx, line, x, y + i * lh, opts));
+  return lines.length;
 }
 
 /**

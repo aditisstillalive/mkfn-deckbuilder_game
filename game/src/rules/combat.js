@@ -76,8 +76,9 @@ export function createCombat(run, enemyIds, rng) {
     if (tgt.kind === 'player') c.stats.taken += lost;
     else { c.stats.dealt += lost; c.stats.biggest = Math.max(c.stats.biggest, v); }
     emit({ type: 'hit', unit: tgt, from: src, amount: v, lost, blocked, broke: blocked > 0 && tgt.block === 0 });
-    if (tgt.st.bristle && src.hp > 0) loseHp(src, tgt.st.bristle, 'bristle');
     checkDeath(tgt);
+    // A snuffed foe's thorns no longer prick.
+    if (tgt.st.bristle && tgt.hp > 0 && src.hp > 0) loseHp(src, tgt.st.bristle, 'bristle');
     return lost;
   }
 
@@ -238,8 +239,9 @@ export function createCombat(run, enemyIds, rng) {
     for (const e of living()) {
       decay(e);
       if (e.st.rite) applyStatus(e, 'fervor', e.st.rite);
-      if (!e.born) e.turns += 1;
-      e.born = 0;
+      // One summoned this turn already rolled its intent when it arrived.
+      if (e.born) { e.born = 0; continue; }
+      e.turns += 1;
       chooseIntent(e);
     }
     startPlayerTurn();
@@ -353,7 +355,8 @@ export function createCombat(run, enemyIds, rng) {
   }
 
   /** The damage a card would deal to an enemy if played now (for the number shown on the card). */
-  function previewCardDamage(card, e) {
+  /** An attack's per-hit damage from the card itself (Kindle spent, Ward, Scorch on the target), before Fervor, Dim, Brittle and charms. */
+  function previewCardBase(card, e) {
     const def = CARDS[card.id];
     if (def.type !== 'attack') return null;
     const v = cardValues(card);
@@ -362,13 +365,27 @@ export function createCombat(run, enemyIds, rng) {
     if (card.id === 'ash_ram') base = c.player.block + v.bonus;
     if (def.tags?.includes('flare')) base = v.dmg + v.per * k;
     if (card.id === 'molten_edge' && e && e.st.scorch) base += v.bonus;
-    const dummy = e || { st: {} };
-    return attackDamage(c.player, dummy, base);
+    return base;
+  }
+
+  /** What the attack's first hit deals now, with every modifier and an unspent first-attack charm. */
+  function previewCardDamage(card, e) {
+    const base = previewCardBase(card, e);
+    if (base === null) return null;
+    const extra = c.firstAttackDone ? 0 : c.charms.reduce((sum, ch) => sum + (ch.firstAttackBonus || 0), 0);
+    return attackDamage(c.player, e || { st: {} }, base) + extra;
+  }
+
+  /** How many times an attack hits if played now. */
+  function previewHits(card) {
+    if (card.id === 'twin_wicks') return 2;
+    if (card.id === 'flicker_volley') return 3 + Math.floor((c.player.st.kindle || 0) / 2);
+    return 1;
   }
 
   Object.assign(c, {
     start, startPlayerTurn, endPlayerTurn, enemyAct, endEnemyTurn, play, canPlay, effectiveCost, needsTarget,
-    previewIntent, incoming, previewCardDamage, living, drawCards, gainWard, applyStatus, gainKindle, attackDamage,
+    previewIntent, incoming, previewCardDamage, previewCardBase, previewHits, living, drawCards, gainWard, applyStatus, gainKindle, attackDamage,
   });
   c.enemies = enemyIds.map((id, slot) => makeEnemy(id, slot));
   return c;

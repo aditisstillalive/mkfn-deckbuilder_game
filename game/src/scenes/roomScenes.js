@@ -54,7 +54,9 @@ export function createHearthScene(game) {
   }
   function temper() {
     if (done) return;
-    game.pickCard(run.deck.filter((c) => !c.up), 'Temper a card: choose one to upgrade', (card) => {
+    const pool = run.deck.filter((c) => !c.up);
+    if (!pool.length) { sfx.deny(); game.announce('Every card is already tempered.'); fx.number(640, 420, 'Every card is tempered', '#ff9a8a', { size: 26 }); return; }
+    game.pickCard(pool, 'Temper a card: choose one to upgrade', (card) => {
       run.upgradeCard(card.uid);
       done = true;
       result = `${run.deckLabel(card)} is tempered.`;
@@ -98,6 +100,7 @@ export function createOmenScene(game) {
     if (ch.can && !ch.can(run)) { sfx.deny(); return; }
     if (ch.pick) {
       const pool = ch.pick === 'upgrade' ? run.deck.filter((c) => !c.up) : run.deck;
+      if (!pool.length) { sfx.deny(); game.announce('No card can take that.'); fx.number(640, 420, 'No card can take that', '#ff9a8a', { size: 26 }); return; }
       game.pickCard(pool, ch.pick === 'upgrade' ? 'Choose a card to upgrade' : 'Choose a card to remove', (card) => {
         if (ch.pick === 'upgrade') { run.upgradeCard(card.uid); result = `${run.deckLabel(card)} glows anew.`; }
         else { run.removeCard(card.uid); result = `You leave ${run.deckLabel(card)} on the altar.`; }

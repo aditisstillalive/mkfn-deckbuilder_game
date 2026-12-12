@@ -11,15 +11,16 @@ export const CARD_W = 150;
 export const CARD_H = 212;
 
 /** The big number on the art: damage (with hit count), Ward, or Kindle, whichever the card is about. */
-function cardBadge(card, preview) {
+function cardBadge(card, preview, previewBase, liveHits) {
   const def = CARDS[card.id];
   const v = cardValues(card);
   if (def.type === 'attack') {
-    const hits = card.id === 'twin_wicks' ? 2 : card.id === 'flicker_volley' ? 3 : 1;
+    const hits = liveHits ?? (card.id === 'twin_wicks' ? 2 : card.id === 'flicker_volley' ? 3 : 1);
     const n = preview ?? (v.dmg ?? 0);
     if (card.id === 'ash_ram' && preview === undefined) return { glyph: 'shield', color: '#9fd8ff', text: '=W' };
-    // A live preview is green when Kindle, Fervor or Brittle lift it, red when Dim cuts it.
-    const base = v.dmg ?? 0;
+    // A live preview is green when Fervor, Brittle or a charm lift it, red when Dim cuts it. The baseline already
+    // counts what the card itself adds (Kindle spent by a Flare, Ward for Ash Ram), so those stay white.
+    const base = previewBase ?? (v.dmg ?? 0);
     const textColor = preview === undefined || preview === base ? '#ffffff' : preview > base ? '#9dff8a' : '#ff9a8a';
     return { glyph: 'sword', color: '#ff6a55', text: hits > 1 ? `${n}x${hits}` : `${n}`, textColor };
   }
@@ -31,7 +32,8 @@ function cardBadge(card, preview) {
 
 /**
  * Draw a card centred on (x, y).
- * opts: scale, rot, cost (effective cost), affordable, glow (colour), preview (damage now), lift, back (draw face down).
+ * opts: scale, rot, cost (effective cost), affordable, glow (colour), preview (damage now), previewBase (the card's own
+ * damage before modifiers), hits (live hit count), dimmed.
  */
 export function drawCard(ctx, card, x, y, opts = {}) {
   const def = CARDS[card.id];
@@ -74,7 +76,7 @@ export function drawCard(ctx, card, x, y, opts = {}) {
   roundRect(ctx, 9, 8, W - 18, 26, 6);
   ctx.fillStyle = bg;
   ctx.fill();
-  label(ctx, cardName(card), W / 2 + 8, 21.5, { size: 15, family: FONT.title, align: 'center', color: card.up ? '#9dff8a' : COLOR.text, maxWidth: W - 52, outlineWidth: 3 });
+  label(ctx, cardName(card), (42 + W - 12) / 2, 21.5, { size: 15, family: FONT.title, align: 'center', color: card.up ? '#9dff8a' : COLOR.text, maxWidth: W - 12 - 42 - 4, minSize: 9, outlineWidth: 3 });
 
   // Art.
   ctx.save();
@@ -88,7 +90,7 @@ export function drawCard(ctx, card, x, y, opts = {}) {
   ctx.stroke();
 
   // Value badge.
-  const badge = cardBadge(card, opts.preview);
+  const badge = cardBadge(card, opts.preview, opts.previewBase, opts.hits);
   if (badge) {
     ctx.save();
     ctx.font = font(22, '900');
